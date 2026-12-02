@@ -248,11 +248,23 @@ class RecordingTasks:
 
     def list(self, **kwargs):
         self.calls.append(kwargs)
+        self._last_method = "list"
+        return self
+
+    def update(self, **kwargs):
+        self.calls.append(kwargs)
+        self._last_method = "update"
         return self
 
     def execute(self):
         if self.resource == "lists":
             return {"items": [{"id": "l1"}]}
+        if self._last_method == "update":
+            return {
+                "id": self.calls[-1].get("task", ""),
+                "title": "Done",
+                "status": "completed",
+            }
         return {"items": self.tasks_by_list[self.calls[-1]["tasklist"]]}
 
 
@@ -274,6 +286,23 @@ class TasksToolTests(unittest.TestCase):
             [task["title"] for task in result["tasks"]],
             ["Earlier", "Later", "No due"],
         )
+
+    def test_task_complete_marks_task_completed(self):
+        api = RecordingTasks(
+            tasks_by_list={
+                "l1": [
+                    {"id": "t1", "title": "Task", "status": "needsAction"},
+                ]
+            }
+        )
+        with mock.patch.object(server, "service", return_value=api):
+            result = server.task_complete(taskId="t1", taskListId="l1")
+
+        self.assertTrue(result["completed"])
+        self.assertEqual(result["id"], "t1")
+        self.assertEqual(api.calls[-1]["tasklist"], "l1")
+        self.assertEqual(api.calls[-1]["task"], "t1")
+        self.assertEqual(api.calls[-1]["body"], {"status": "completed"})
 
 
 class RequestLoggingTests(unittest.TestCase):

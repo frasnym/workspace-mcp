@@ -421,7 +421,11 @@ def task_complete(taskId: str, taskListId: str | None = None) -> dict[str, Any]:
     return task_shape(
         service("tasks")
         .tasks()
-        .complete(tasklist=taskListId or find_tasklist(taskId), task=taskId)
+        .update(
+            tasklist=taskListId or find_tasklist(taskId),
+            task=taskId,
+            body={"status": "completed"},
+        )
         .execute()
     )
 
